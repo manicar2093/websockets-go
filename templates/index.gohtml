@@ -1,0 +1,26 @@
+{{ template "layout.gohtml" . }}
+{{define "content"}}
+    <h1>My websocket chat :D</h1>
+    <h2>Assign your user tag to continue</h2>
+    <form id="chat-form" action="/create-room" method="POST">
+        <div>
+            <label for="user_tag">User tag</label>
+            <input type="text" required name="user_tag" id="user_tag">
+        </div>
+        <div>
+            <label for="room_id">Room ID (Optional)</label>
+            <input type="text" name="room_id" id="room_id"/>
+        </div>
+        <input type="submit" value="Create room">
+    </form>
+
+        <script>
+            (function() {
+                const urlParsed = URL.parse(window.location)
+                const roomId = urlParsed.searchParams.get("room_id")
+                if(roomId) {
+                    document.getElementById("room_id").value = roomId
+                }
+            })()
+        </script>
+{{end}}

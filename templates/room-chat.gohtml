@@ -1,0 +1,110 @@
+{{ template "layout.gohtml" . }}
+{{define "content"}}
+    <h1>My websocket chat :D</h1>
+    <p>Welcome, {{.UserTag}}.</p>
+    <p>Your chat room: <span id="room-id">{{.RoomId}}</span> <button id="copy-room-id-button">Copy</button></p>
+
+        <div class="container">
+            <div id="chat-messages" style="height: 50vh; overflow-y: scroll; border: 1px solid gray; border-radius: 10px; margin-bottom: 1rem; padding: 1rem;">
+
+            </div>
+
+            <form id="chat-form">
+                <div>
+                    <textarea type="text" required name="message" placeholder="Write your message"></textarea>
+                </div>
+                <input type="text" hidden name="room_id" value="{{.RoomId}}">
+                <input type="submit" value="Send">
+            </form>
+        </div>
+
+    <script src=
+            "https://cdnjs.cloudflare.com/ajax/libs/js-cookie/3.0.1/js.cookie.min.js">
+    </script>
+    <script>
+        (function (){
+            const ws = new WebSocket("ws://{{.LocalApi}}:8080/ws");
+            const chatMessages = document.querySelector("#chat-messages");
+            const user_tag = Cookies.get("user_tag")
+            const room_id = document.querySelector("#room-id").textContent
+            const form = document.getElementById("chat-form");
+
+            ws.onopen = () => {
+                ws.send(JSON.stringify({
+                    request_type: "suscribe_room",
+                    suscribe_type_data: {
+                        user_tag,
+                        room_id
+                    }
+                }))
+               console.info("Connected to websocket server");
+            }
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if(data.request_type === "message_to_room" && user_tag !== data.message_to_room_type_data.user_tag) {
+                    createReceivedMessageElement(data.message_to_room_type_data.message, data.message_to_room_type_data.user_tag);
+                }
+            };
+
+            ws.onerror = (event) => {
+                console.error(event);
+                form.disabled = true;
+            }
+
+            function createReceivedMessageElement(message, user_tag) {
+                const label = document.createElement("label");
+                label.textContent = user_tag;
+                label.style.fontSize = ".75rem"
+                const p = document.createElement("p");
+                p.textContent = message;
+                const div = document.createElement("div");
+                div.style.textAlign = "left";
+                div.appendChild(label);
+                div.appendChild(p);
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            function createSentMessageElement(message, user_tag) {
+                const label = document.createElement("label");
+                label.textContent = user_tag;
+                label.style.fontSize = ".75rem"
+                const p = document.createElement("p");
+                p.textContent = message;
+                const div = document.createElement("div");
+                div.style.textAlign = "right";
+                div.appendChild(label);
+                div.appendChild(p);
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                const message = form.message.value;
+                const room_id = form.room_id.value
+                const body = {
+                    request_type: "message_to_room",
+                    message_to_room_type_data: {
+                        message,
+                        room_id,
+                        user_tag
+                    }
+                }
+                ws.send( JSON.stringify(body) );
+                form.message.value = "";
+                form.message.focus()
+                createSentMessageElement(message, user_tag);
+            })
+
+            const copyRoomIdButton = document.getElementById("copy-room-id-button");
+            copyRoomIdButton.addEventListener("click", () => {
+                const parsedUrl = URL.parse(window.location)
+                navigator.clipboard.writeText(`${parsedUrl.host}/rooms/${room_id}`);
+                alert("Copied to clipboard");
+            })
+        })()
+    </script>
+{{end}}
